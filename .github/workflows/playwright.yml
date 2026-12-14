@@ -8,16 +8,14 @@ on:
   workflow_dispatch: # Enables manual 1-click runs from the GitHub Actions tab
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  test:
+  test-and-report::
     timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
@@ -43,20 +41,30 @@ jobs:
           TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
           TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
 
-      - name: Upload Playwright HTML Report for Pages
+      - name: Fetch previous Allure history from gh-pages
         if: ${{ !cancelled() }}
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/checkout@v6
+        continue-on-error: true
         with:
-          path: playwright-report/
+          ref: gh-pages
+          path: gh-pages-history
 
-  deploy:
-    needs: test
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+      - name: Restore Allure history
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p allure-results/history
+          if [ -d "gh-pages-history/history" ]; then
+            cp -r gh-pages-history/history/* allure-results/history/
+          fi
+
+      - name: Generate Allure Report
+        if: ${{ !cancelled() }}
+        run: npx allure generate allure-results --clean -o allure-report
+
+      - name: Deploy Allure Report to GitHub Pages
+        if: ${{ !cancelled() }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./allure-report
+          keep_files: false
