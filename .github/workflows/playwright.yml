@@ -7,6 +7,14 @@ on:
     branches: [main]
   workflow_dispatch: # Enables manual 1-click runs from the GitHub Actions tab
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 jobs:
   test:
     timeout-minutes: 30
@@ -34,10 +42,20 @@ jobs:
           TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
           TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
 
-      - name: Upload Playwright HTML Report
-        uses: actions/upload-artifact@v5
-        if: ${{ ! cancelled() }}
+     - name: Upload Playwright HTML Report for Pages
+        if: ${{ !cancelled() }}
+        uses: actions/upload-pages-artifact@v5
         with:
-          name: playwright-report
           path: playwright-report/
-          retention-days: 30
+
+  deploy:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
