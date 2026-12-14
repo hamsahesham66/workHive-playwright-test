@@ -1,12 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
-
+import dotenv from 'dotenv';
+dotenv.config();
 const slowMoMs = process.env.SLOW_MO ? Number(process.env.SLOW_MO) : 0;
-
+  
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  testDir: './tests/specs',
+  testDir: './tests/specs/workhive',
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -19,7 +20,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   /* Shared settings for all the projects below. */
   use: {
-    baseURL: process.env.BASE_URL ?? 'https://demo.playwright.dev/todomvc/',
+    baseURL: process.env.BASE_URL ,
     launchOptions: {
       slowMo: Number.isFinite(slowMoMs) ? slowMoMs : 0,
     },
