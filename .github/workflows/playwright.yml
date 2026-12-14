@@ -7,7 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+ contents: read
+ pages: write
+ id-token: write
 
 concurrency:
   group: pages
@@ -40,30 +42,36 @@ jobs:
           TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
           TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
 
-      - name: Fetch previous Allure history from gh-pages
+      - name: Restore previous Allure history
         if: ${{ !cancelled() }}
-        uses: actions/checkout@v6
-        continue-on-error: true
+        uses: actions/cache@v4
         with:
-          ref: gh-pages
-          path: gh-pages-history
-
-      - name: Restore Allure history
-        if: ${{ !cancelled() }}
-        run: |
-          mkdir -p allure-results/history
-          if [ -d "gh-pages-history/history" ]; then
-            cp -r gh-pages-history/history/* allure-results/history/
-          fi
+          path: allure-results/history
+          key: allure-history-${{ github.run_id }}
+          restore-keys: |
+            allure-history-
 
       - name: Generate Allure Report
         if: ${{ !cancelled() }}
-        run: npx allure generate allure-results --clean -o allure-report
+        run: |
+          npx allure generate allure-results --clean -o allure-report
+          mkdir -p allure-results/history
+          cp -r allure-report/history/* allure-results/history/
 
-      - name: Deploy Allure Report to GitHub Pages
+      - name: Upload Allure Report for Pages
         if: ${{ !cancelled() }}
-        uses: peaceiris/actions-gh-pages@v4
+        uses: actions/upload-pages-artifact@v5
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./allure-report
-          keep_files: false
+          path: allure-report/
+
+  deploy:
+    needs: test-and-report
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
