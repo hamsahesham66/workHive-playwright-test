@@ -15,6 +15,7 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+
 jobs:
   test:
     timeout-minutes: 30
@@ -42,7 +43,7 @@ jobs:
           TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
           TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
 
-     - name: Upload Playwright HTML Report for Pages
+      - name: Upload Playwright HTML Report for Pages
         if: ${{ !cancelled() }}
         uses: actions/upload-pages-artifact@v5
         with:
